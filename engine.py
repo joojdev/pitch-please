@@ -407,6 +407,11 @@ def analyze_vocals(voc: np.ndarray, progress=lambda p, m: None) -> dict:
                         "text": " ".join(w["w"] for w in g), "kind": "lyric",
                         "words": [{"w": w["w"], "s": round(w["s"], 3), "e": round(w["e"], 3)} for w in g]})
 
+    # o Whisper inventa texto em cima de ruido ("Thank you for watching"):
+    # descarta "frases" onde quase nao ha voz com nota
+    phrases = [p for p in phrases
+               if np.mean(f0[int(p["start"] / HOP):int(p["end"] / HOP) + 1] > 0) >= 0.15]
+
     # trechos cantados sem letra reconhecida (oohs, ad-libs)
     for a, b in _runs(act):
         s, e = a * HOP, b * HOP
