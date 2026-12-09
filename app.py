@@ -185,6 +185,8 @@ def job_download(pid: str, url: str):
 
         opts = {"format": "bestaudio/best", "outtmpl": str(P.dir / "song.%(ext)s"), "noplaylist": True,
                 "quiet": True, "no_warnings": True, "progress_hooks": [hook]}
+        if E.ffmpeg_exe():
+            opts["ffmpeg_location"] = E.ffmpeg_exe()
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=True)
             P.meta["file"] = Path(ydl.prepare_filename(info)).name
@@ -414,4 +416,8 @@ app.mount("/", StaticFiles(directory=ROOT / "static", html=True), name="static")
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("PORT", 8000)))
+    port = int(os.environ.get("PORT", 8000))
+    if os.environ.get("PITCH_OPEN"):        # pacote para Windows: abre o navegador sozinho
+        import webbrowser
+        threading.Timer(2.5, webbrowser.open, [f"http://localhost:{port}"]).start()
+    uvicorn.run(app, host="127.0.0.1", port=port)

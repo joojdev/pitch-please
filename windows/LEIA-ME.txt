@@ -1,0 +1,14 @@
+PITCH PLEASE - versao portatil para Windows
+
+1. Descompacte esta pasta inteira em qualquer lugar (ex.: Documentos).
+2. De dois cliques em "Pitch Please.bat".
+   Se o Windows mostrar "O Windows protegeu o computador", clique em
+   "Mais informacoes" e depois em "Executar assim mesmo".
+3. O navegador abre sozinho em http://localhost:8000.
+   Use Chrome, Edge ou Firefox e permita o microfone quando ele pedir.
+
+Nao precisa instalar Python nem mais nada. Na primeira musica o programa
+baixa os modelos (cerca de 560 MB) para a pasta "modelos", entao precisa de
+internet nessa hora. Suas musicas e gravacoes ficam na pasta "projetos".
+
+Para desinstalar, apague a pasta.

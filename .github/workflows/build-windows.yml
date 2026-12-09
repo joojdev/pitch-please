@@ -1,0 +1,81 @@
+name: Build Windows
+
+# Monta uma pasta portatil (Python embutido + dependencias + app) para rodar
+# no Windows sem instalar nada. Sai como artefato; em tags v* vira Release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    branches: ["claude/windows-build"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Python embutido e dependencias
+        shell: pwsh
+        run: |
+          uv python install 3.11
+          $py = Split-Path (uv python find 3.11)
+          New-Item -ItemType Directory -Force dist\PitchPlease\app, dist\PitchPlease\bin | Out-Null
+          Copy-Item $py dist\PitchPlease\python -Recurse
+          Get-ChildItem dist\PitchPlease\python -Recurse -Filter EXTERNALLY-MANAGED | Remove-Item
+          uv export --frozen --no-dev --no-hashes --no-emit-project -o req.txt
+          uv pip install --python dist\PitchPlease\python\python.exe --break-system-packages `
+            --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match -r req.txt
+
+      - name: Deno (o yt-dlp precisa dele para o YouTube)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip -OutFile deno.zip
+          Expand-Archive deno.zip dist\PitchPlease\bin
+
+      - name: Copiar o app
+        shell: pwsh
+        run: |
+          Copy-Item app.py, engine.py, README.md dist\PitchPlease\app
+          Copy-Item static dist\PitchPlease\app\static -Recurse
+          Copy-Item "windows\Pitch Please.bat", windows\LEIA-ME.txt dist\PitchPlease
+
+      - name: Teste de fumaca (importa tudo e sobe o servidor)
+        shell: pwsh
+        run: |
+          cd dist\PitchPlease
+          $env:PITCH_DATA = "$PWD\projetos-teste"
+          python\python.exe -c "import sys; sys.path.insert(0, 'app'); import torch, demucs.pretrained, faster_whisper, parselmouth, pedalboard, lameenc, yt_dlp, engine; print('torch', torch.__version__); print('ffmpeg', engine.ffmpeg_exe()); assert engine.ffmpeg_exe()"
+          $p = Start-Process python\python.exe -ArgumentList "app\app.py" -PassThru -WindowStyle Hidden
+          Start-Sleep 20
+          $home_ = Invoke-WebRequest http://localhost:8000/ -UseBasicParsing
+          $api = Invoke-WebRequest http://localhost:8000/api/projects -UseBasicParsing
+          Stop-Process -Id $p.Id -Force
+          if ($home_.Content -notmatch "Pitch Please" -or $api.Content -ne "[]") { throw "servidor nao respondeu como esperado" }
+          Remove-Item projetos-teste -Recurse -Force -ErrorAction SilentlyContinue
+          Get-ChildItem python -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+
+      - name: Compactar
+        shell: pwsh
+        run: |
+          cd dist
+          7z a -tzip -mx=5 ..\PitchPlease-windows.zip PitchPlease | Select-Object -Last 4
+          "{0:N0} MB" -f ((Get-Item ..\PitchPlease-windows.zip).Length / 1MB)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PitchPlease-windows
+          path: PitchPlease-windows.zip
+          compression-level: 0
+          retention-days: 30
+
+      - name: Publicar Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" PitchPlease-windows.zip --title "Pitch Please ${{ github.ref_name }}" --notes "Versao portatil para Windows: descompacte e abra 'Pitch Please.bat'."

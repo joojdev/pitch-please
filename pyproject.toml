@@ -17,6 +17,7 @@ dependencies = [
     "praat-parselmouth>=0.4.4",
     "pedalboard>=0.9.8",
     "lameenc>=1.7",
+    "imageio-ffmpeg>=0.5; sys_platform == 'win32'",
     "yt-dlp>=2026.12.6",
 ]
 

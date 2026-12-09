@@ -12,6 +12,7 @@ import gc
 import math
 import os
 import re
+import shutil
 import subprocess
 import unicodedata
 from math import gcd
@@ -37,12 +38,24 @@ def resample(y: np.ndarray, sr_in: int, sr_out: int) -> np.ndarray:
     return signal.resample_poly(y, sr_out // g, sr_in // g, axis=0).astype(np.float32)
 
 
+def ffmpeg_exe() -> str | None:
+    """ffmpeg do sistema ou, no pacote para Windows, o que vem com imageio-ffmpeg."""
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
+
+
 def load_audio(path: str) -> np.ndarray:
     """Le qualquer audio e devolve float32 estereo [n, 2] em SR."""
     try:
         y, sr = sf.read(path, dtype="float32", always_2d=True)
     except Exception:
-        cmd = ["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "2",
+        cmd = [ffmpeg_exe() or "ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "2",
                "-ar", str(SR), "-"]
         try:
             raw = subprocess.run(cmd, capture_output=True, check=True).stdout
