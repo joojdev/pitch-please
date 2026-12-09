@@ -9,6 +9,8 @@ import shutil
 import threading
 import time
 import traceback
+import urllib.parse
+import urllib.request
 import uuid
 from pathlib import Path
 
@@ -302,6 +304,34 @@ def _renumber(P: Proj, phrases: list[dict]):
     P._c.pop("takes", None)
 
 
+def lrclib_search(q: str) -> list[dict]:
+    """Busca letras na LRCLIB (API publica, sem chave)."""
+    url = "https://lrclib.net/api/search?" + urllib.parse.urlencode({"q": q})
+    req = urllib.request.Request(url, headers={"User-Agent": "pitch-please/0.1"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read())
+
+
+@app.get("/api/projects/{pid}/lyrics/search")
+def search_lyrics(pid: str, q: str):
+    """Procura a letra pelo nome; entre as versoes, escolhe a de duracao mais parecida."""
+    P = Proj.get(pid)
+    q = q.strip()[:120]
+    if len(q) < 2:
+        raise HTTPException(400, "Escreva o nome da música e do artista.")
+    try:
+        found = lrclib_search(q)
+    except Exception:
+        raise HTTPException(502, "Não consegui falar com o serviço de letras (lrclib.net). Confira a internet.")
+    found = [d for d in found if isinstance(d, dict) and (d.get("plainLyrics") or "").strip()]
+    if not found:
+        raise HTTPException(404, "Não achei essa letra. Tente escrever \"nome da música artista\".")
+    dur = float(P.meta.get("duration") or 0)
+    best = min(found, key=lambda d: abs(float(d.get("duration") or 0) - dur))
+    return {"title": best.get("trackName") or "", "artist": best.get("artistName") or "",
+            "duration": best.get("duration"), "text": best["plainLyrics"].strip()[:20000]}
+
+
 @app.post("/api/projects/{pid}/lyrics")
 def set_lyrics(pid: str, text: str = Body(..., embed=True)):
     """Refaz as frases seguindo a letra colada (uma frase por linha). Apaga as gravacoes."""
@@ -314,9 +344,11 @@ def set_lyrics(pid: str, text: str = Body(..., embed=True)):
         raise HTTPException(400, "Essa letra não bate com o que ouvi na música "
                                  f"({int(stats['matched'] * 100)}% das palavras). Confira se é a letra certa.")
     P.meta.setdefault("phrases_auto", P.meta["phrases"])
-    keep = [p for p in P.meta["phrases_auto"] if p["kind"] == "vocalize"
-            and not any(min(p["end"], q["end"]) - max(p["start"], q["start"]) > 0.2 for q in new)]
+    # trechos cantados que a letra nao cobriu (ooh, refrao repetido a mais) ficam como estavam
+    keep = [p for p in P.meta["phrases_auto"]
+            if not any(min(p["end"], q["end"]) - max(p["start"], q["start"]) > 0.2 for q in new)]
     _renumber(P, new + [dict(p) for p in keep])
+    stats["kept"] = len(keep)
     P.meta["lyrics"], P.meta["lyrics_stats"] = text[:20000], stats
     P.save()
     return stats

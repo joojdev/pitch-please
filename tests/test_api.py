@@ -115,3 +115,20 @@ def test_paste_lyrics_and_undo(client):
     assert client.delete(f"{base}/lyrics").status_code == 200
     m = client.get(base).json()
     assert len(m["phrases"]) == 2 and "phrases_auto" not in m and "lyrics" not in m
+
+
+def test_search_lyrics_picks_closest_duration(client, monkeypatch):
+    fake = [{"trackName": "Ao vivo", "artistName": "X", "duration": 300, "plainLyrics": "versao longa"},
+            {"trackName": "Estudio", "artistName": "X", "duration": 8.2, "plainLyrics": "Hold me close\nNever go"},
+            {"trackName": "Instrumental", "artistName": "X", "duration": 8.0, "plainLyrics": ""}]
+    monkeypatch.setattr(A, "lrclib_search", lambda q: fake)
+    r = client.get(f"/api/projects/{PID}/lyrics/search?q=teste").json()
+    assert r["title"] == "Estudio" and r["text"].startswith("Hold me close")
+    monkeypatch.setattr(A, "lrclib_search", lambda q: [])
+    assert client.get(f"/api/projects/{PID}/lyrics/search?q=teste").status_code == 404
+
+    def offline(q):
+        raise OSError("sem rede")
+    monkeypatch.setattr(A, "lrclib_search", offline)
+    assert client.get(f"/api/projects/{PID}/lyrics/search?q=teste").status_code == 502
+    assert client.get(f"/api/projects/{PID}/lyrics/search?q=+").status_code == 400

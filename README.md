@@ -20,7 +20,7 @@ a primeira música, os modelos (Demucs ~80 MB, Whisper small ~480 MB).
 
 1. Arraste um arquivo de música ou cole um link (baixado com yt-dlp). A preparação
    demora vários minutos em CPU antiga e acontece uma vez por música.
-2. **Análise**: cole a letra oficial, um verso por linha (opcional, recomendado): as frases
+2. **Análise**: busque a letra pelo nome (vem do lrclib.net) ou cole você mesmo, um verso por linha (opcional, recomendado): as frases
    passam a seguir as suas linhas, com o texto certo e o tempo detectado na voz. Depois
    confira as frases e os efeitos sugeridos. Quando um vocal emenda
    no outro sem respiro, deixe como duas frases (botão "dividir"): cada uma é gravada
