@@ -78,4 +78,5 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" PitchPlease-windows.zip --title "Pitch Please ${{ github.ref_name }}" --notes "Versao portatil para Windows: descompacte e abra 'Pitch Please.bat'."
+        run: |
+          gh release create "${{ github.ref_name }}" PitchPlease-windows.zip --title "Pitch Please ${{ github.ref_name }}" --notes "Versao portatil para Windows. Descompacte e abra o arquivo Pitch Please.bat."

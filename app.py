@@ -184,7 +184,8 @@ def job_download(pid: str, url: str):
                 P.progress(0, "Baixando do link " + (d.get("_percent_str") or "").strip())
 
         opts = {"format": "bestaudio/best", "outtmpl": str(P.dir / "song.%(ext)s"), "noplaylist": True,
-                "quiet": True, "no_warnings": True, "progress_hooks": [hook]}
+                "quiet": True, "no_warnings": True, "progress_hooks": [hook],
+                "cachedir": False}        # nada fora da pasta do app
         if E.ffmpeg_exe():
             opts["ffmpeg_location"] = E.ffmpeg_exe()
         with yt_dlp.YoutubeDL(opts) as ydl:
