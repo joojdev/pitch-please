@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pitch Please</title>
+<style>
+:root{color-scheme:dark;--bg:#16141d;--panel:#201d2a;--panel2:#2a2637;--line:#3a3549;--ink:#ece8f4;--dim:#a39db5;
+  --accent:#b9a2ff;--ok:#5fd3a2;--warn:#f0b65a;--redo:#ff7272;
+  --display:"Bricolage Grotesque","Trebuchet MS",sans-serif;--body:"Instrument Sans",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body)}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.2}h3{font-size:16px}
+p{margin:0}.dim{color:var(--dim)}.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}.small{font-size:13px}
+.bar{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--panel)}
+.brand{font:700 19px var(--display);cursor:pointer;background:none;border:0;color:var(--ink);padding:0}.brand i{color:var(--accent);font-style:normal}
+.steps{display:flex;gap:4px}
+.steps button{font:500 14px var(--body);color:var(--dim);background:none;border:0;border-radius:8px;padding:7px 12px;cursor:pointer}
+.steps button b{font-family:var(--mono);margin-right:6px}
+.steps button.on{background:var(--panel2);color:var(--ink)}.steps button.on b{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{padding:16px;max-width:1240px;margin:0 auto}
+.btn{font:600 14px var(--body);border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:8px 13px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#1a1528}
+.btn.rec{background:var(--redo);border-color:var(--redo);color:#2a0d0d}
+.btn.sm{padding:4px 9px;font-size:13px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.pill{font:600 12px var(--body);border-radius:999px;padding:2px 9px;white-space:nowrap}
+.pill.ok{background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok)}
+.pill.warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.pill.redo{background:color-mix(in srgb,var(--redo) 20%,transparent);color:var(--redo)}
+.pill.todo{background:var(--panel);color:var(--dim)}
+canvas{display:block;width:100%;border-radius:8px;background:var(--bg)}
+label.sl{display:grid;grid-template-columns:1fr 150px 58px;gap:10px;align-items:center;font-size:14px}
+input[type=range]{accent-color:var(--accent);width:100%}
+input[type=text],select{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:6px 8px;font:14px var(--body);width:100%}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:34px 16px;text-align:center}.drop.over{border-color:var(--accent)}
+.meter{height:8px;border-radius:4px;background:var(--bg);overflow:hidden}.meter i{display:block;height:100%;background:var(--accent);transition:width .3s}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--dim);font-weight:500;font-size:13px}
+.rec-grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px}
+.plist{display:flex;flex-direction:column;gap:3px;max-height:calc(100vh - 110px);overflow:auto}
+.ph{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;text-align:left;background:none;border:1px solid transparent;border-radius:8px;padding:6px 8px;color:var(--ink);font:14px var(--body);cursor:pointer}
+.ph .t{font:12px var(--mono);color:var(--dim)}.ph.sel{background:var(--panel2);border-color:var(--accent)}
+.karaoke{font:700 clamp(22px,3.2vw,36px)/1.25 var(--display);text-align:center;padding:10px 8px;min-height:64px}
+.karaoke span{color:var(--dim);-webkit-background-clip:text;background-clip:text}
+.karaoke span.done{color:var(--accent)}
+.karaoke span.now{color:transparent;background-image:linear-gradient(90deg,var(--accent) var(--p,0%),var(--ink) var(--p,0%))}
+.next{text-align:center;color:var(--dim);font-size:14px;min-height:21px}
+.count{text-align:center;font:700 18px var(--mono);min-height:27px;color:var(--warn)}
+.hint{font:700 18px var(--display);text-align:center;min-height:24px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border-radius:7px;padding:3px 9px;font-size:14px;border:1px solid var(--line)}
+.chip.ok{border-color:var(--ok);color:var(--ok)}.chip.warn{border-color:var(--warn);color:var(--warn)}.chip.redo{border-color:var(--redo);color:var(--redo)}
+.chip small{font-size:11px;margin-left:5px;opacity:.9}
+.score{font:700 30px var(--display)}
+ul.why{margin:0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:4px}
+.vu{width:120px;height:8px;border-radius:4px;background:var(--bg);overflow:hidden}.vu i{display:block;height:100%;width:0;background:var(--ok)}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--redo);color:#2a0d0d;padding:9px 16px;border-radius:9px;font-weight:600;max-width:90vw;display:none;z-index:9}
+.hide{display:none!important}
+@media (max-width:820px){.rec-grid{grid-template-columns:1fr}.plist{max-height:220px}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <button class="brand" id="home" type="button" title="Voltar para a lista de músicas">Pitch <i>Please</i></button>
+  <div class="steps hide" id="steps">
+    <button type="button" data-tab="analysis"><b>1</b>Análise</button>
+    <button type="button" data-tab="record"><b>2</b>Gravar</button>
+    <button type="button" data-tab="mix"><b>3</b>Mix</button>
+  </div>
+  <span class="mono dim small" id="songname" style="margin-left:auto"></span>
+</div>
+<main id="main"></main>
+<div class="toast" id="toast" role="alert"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+const main = $('#main');
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 6000); }
+async function api(path, opt){
+  const r = await fetch('/api' + path, opt);
+  if(!r.ok){ const j = await r.json().catch(() => ({})); throw new Error(j.detail || r.statusText); }
+  return r.json();
+}
+const jbody = (method, body) => ({method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+
+// ------------------------------------------------------------------ estado
+let PID = null, PR = null, tab = 'record', sel = null, pollT = null;
+const B = {inst: null, guide: null, takes: {}};     // AudioBuffers
+const S = {guide: +(localStorage.guide ?? 0.6), preroll: +(localStorage.preroll ?? 3)};
+const takeOf = id => PR.takes[id];
+const statusOf = id => { const t = takeOf(id); return !t ? 'todo' : !t.accepted ? 'redo' : t.eval.verdict === 'ok' ? 'ok' : 'warn'; };
+const LBL = {ok: 'ok', warn: 'aviso', redo: 'regravar', todo: 'falta'};
+
+// ------------------------------------------------------------------- áudio
+let ctx, micOn = false, recNode, analyser, capturing = false, chunks = [], nodes = [], play = null, playTimer = null;
+function ac(){ if(!ctx) ctx = new AudioContext({latencyHint: 'interactive'}); if(ctx.state === 'suspended') ctx.resume(); return ctx; }
+async function loadBuf(url){ const a = await (await fetch(url)).arrayBuffer(); return ac().decodeAudioData(a); }
+async function loadSong(){
+  if(B.pid === PID && B.inst) return;
+  B.pid = PID; B.takes = {}; B.inst = B.guide = null;
+  [B.inst, B.guide] = await Promise.all([loadBuf(`/api/projects/${PID}/audio/instrumental.wav`), loadBuf(`/api/projects/${PID}/audio/guide.wav`)]);
+}
+async function loadTake(id){
+  const t = takeOf(id); if(!t) { delete B.takes[id]; return; }
+  if(B.takes[id]?.v === t.v) return;
+  const buf = await loadBuf(`/api/projects/${PID}/audio/${id}.wav?v=${t.v}`);
+  B.takes[id] = {v: t.v, buf};
+}
+const WORKLET = `class Rec extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0;this.f=0}
+process(i){const c=i[0][0];if(c){if(this.n===0)this.f=currentFrame;this.b.set(c,this.n);this.n+=c.length;if(this.n>=2048){this.port.postMessage({f:this.f,d:this.b.slice(0,this.n)});this.n=0}}return true}}
+registerProcessor('rec',Rec)`;
+async function openMic(){
+  if(micOn) return true;
+  try{
+    const c = ac();
+    const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1}});
+    const src = c.createMediaStreamSource(stream);
+    await c.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], {type: 'application/javascript'})));
+    recNode = new AudioWorkletNode(c, 'rec');
+    const mute = c.createGain(); mute.gain.value = 0;
+    src.connect(recNode); recNode.connect(mute).connect(c.destination);
+    analyser = c.createAnalyser(); analyser.fftSize = 2048; src.connect(analyser);
+    recNode.port.onmessage = e => { if(capturing) chunks.push(e.data); };
+    micOn = true; return true;
+  }catch(e){ toast('Não consegui abrir o microfone: ' + e.message + '. Libere a permissão no navegador.'); return false; }
+}
+function stopPlay(){
+  clearTimeout(playTimer); nodes.forEach(n => { try{ n.stop(); }catch(e){} }); nodes = []; capturing = false;
+  const was = play; play = null; return was;
+}
+function startPlay(t0, t1, opt = {}){
+  stopPlay();
+  const c = ac(), T = c.currentTime + 0.15;
+  const add = (buf, gain, when, off) => { const s = c.createBufferSource(); s.buffer = buf; const g = c.createGain(); g.gain.value = gain; s.connect(g).connect(c.destination); s.start(when, Math.max(0, off)); nodes.push(s); };
+  const ig = Math.pow(10, (PR.fx.inst_db || 0) / 20);
+  if(!opt.soloGuide) add(B.inst, ig, T, t0);
+  if((opt.guide ?? 0) > 0) add(B.guide, opt.guide, T, t0);
+  if(!opt.soloGuide) for(const id in B.takes){
+    const t = takeOf(id); if(!t || id === opt.skip || !(t.accepted || id === opt.force)) continue;
+    const b = B.takes[id].buf, p = t.pos;
+    if(p + b.duration <= t0 || p >= t1) continue;
+    p >= t0 ? add(b, 1, T + (p - t0), 0) : add(b, 1, T, t0 - p);
+  }
+  play = {t0, t1, T, lat: (c.outputLatency || 0) + (c.baseLatency || 0), opt};
+  playTimer = setTimeout(() => { const p = stopPlay(); p?.opt.onEnd?.(p); }, (t1 - t0 + 0.15) * 1000 + 60);
+  requestAnimationFrame(tick);
+}
+const songTime = () => play ? play.t0 + (ctx.currentTime - play.T - play.lat) : null;
+
+// tom da sua voz ao vivo (autocorrelação)
+const pbuf = new Float32Array(2048);
+function livePitch(){
+  if(!analyser) return null;
+  analyser.getFloatTimeDomainData(pbuf);
+  let rms = 0; for(let i = 0; i < 2048; i++) rms += pbuf[i] * pbuf[i];
+  rms = Math.sqrt(rms / 2048); livePitch.rms = rms;
+  if(rms < 0.012) return null;
+  const sr = ctx.sampleRate, lo = Math.floor(sr / 800), hi = Math.floor(sr / 75), N = 1024;
+  let best = 0, bl = -1, e0 = 0; for(let i = 0; i < N; i++) e0 += pbuf[i] * pbuf[i];
+  for(let l = lo; l <= hi; l++){ let s = 0, e = 0; for(let i = 0; i < N; i++){ s += pbuf[i] * pbuf[i + l]; e += pbuf[i + l] * pbuf[i + l]; }
+    const r = s / Math.sqrt(e0 * e + 1e-12); if(r > best * 1.03){ best = r; bl = l; } }
+  if(best < 0.8 || bl < 0) return null;
+  return 69 + 12 * Math.log2(sr / bl / 440);
+}
+
+// ---------------------------------------------------------------- telas
+async function home(){
+  stopPlay(); clearTimeout(pollT); PID = PR = null; $('#steps').classList.add('hide'); $('#songname').textContent = '';
+  const list = await api('/projects');
+  main.innerHTML = `<div class="two"><div class="card"><h3>Nova música</h3>
+    <div class="drop" id="drop"><p>Arraste aqui o arquivo da música (mp3, wav, flac, m4a)</p><p class="dim">ou</p>
+    <p style="margin-top:8px"><button class="btn pri" id="pick" type="button">Escolher arquivo</button><input id="file" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg" class="hide"></p></div>
+    <div class="row"><input type="text" id="url" placeholder="ou cole um link (YouTube etc.)" style="flex:1;min-width:200px"><button class="btn" id="urlgo" type="button">Baixar do link</button></div>
+    <p class="dim small">O arquivo fica só neste computador. A preparação (separar a voz e ler a letra) demora vários minutos e acontece uma vez por música.</p></div>
+    <div class="card"><h3>Suas músicas</h3>${list.length ? list.map(p => `<div class="row"><button class="btn" type="button" data-open="${p.id}">${esc(p.name)}</button>
+      <span class="dim small">${p.status === 'ready' ? `${p.takes} de ${p.phrases} frases gravadas` : p.status === 'error' ? 'deu erro' : 'preparando…'}</span>
+      <button class="btn sm" type="button" data-del="${p.id}" style="margin-left:auto">apagar</button></div>`).join('') : '<p class="dim">Nenhuma ainda.</p>'}</div></div>`;
+  const up = async f => { if(!f) return; const fd = new FormData(); fd.append('file', f); main.innerHTML = '<p>Enviando…</p>';
+    try{ const r = await api('/projects', {method: 'POST', body: fd}); open(r.id); }catch(e){ toast(e.message); home(); } };
+  $('#urlgo').onclick = async () => { const u = $('#url').value.trim(); if(!u) return; try{ const r = await api('/projects/url', jbody('POST', {url: u})); open(r.id); }catch(e){ toast(e.message); } };
+  $('#pick').onclick = () => $('#file').click(); $('#file').onchange = e => up(e.target.files[0]);
+  const d = $('#drop'); d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over');
+  d.ondrop = e => { e.preventDefault(); up(e.dataTransfer.files[0]); };
+  $$('[data-open]').forEach(b => b.onclick = () => open(b.dataset.open));
+  $$('[data-del]').forEach(b => b.onclick = async () => { if(b.dataset.sure){ try{ await api('/projects/' + b.dataset.del, {method: 'DELETE'}); }catch(e){ toast(e.message); } home(); } else { b.dataset.sure = 1; b.textContent = 'apagar mesmo?'; } });
+}
+$('#home').onclick = home;
+
+async function open(id){
+  PID = id; clearTimeout(pollT);
+  try{ PR = await api('/projects/' + id); }catch(e){ toast(e.message); return home(); }
+  $('#songname').textContent = PR.name;
+  if(PR.status === 'analyzing' || PR.status === 'error') return preparing();
+  $('#steps').classList.remove('hide');
+  main.innerHTML = '<p>Carregando o áudio…</p>';
+  await loadSong(); await Promise.all(Object.keys(PR.takes).map(loadTake));
+  sel = sel && PR.phrases.find(p => p.id === sel) ? sel : (PR.phrases.find(p => statusOf(p.id) === 'todo') || PR.phrases[0])?.id;
+  show(tab);
+}
+function preparing(){
+  $('#steps').classList.add('hide');
+  if(PR.status === 'error'){ main.innerHTML = `<div class="card"><h3>Não deu certo</h3><p>${esc(PR.error || '')}</p><p><button class="btn" id="back" type="button">Voltar</button></p></div>`; $('#back').onclick = home; return; }
+  main.innerHTML = `<div class="card" style="max-width:640px"><h3>Preparando a música</h3><p id="pmsg">${esc(PR.progress.msg)}</p>
+    <div class="meter"><i id="pbar" style="width:${PR.progress.pct}%"></i></div>
+    <p class="dim small">Passos: separar a voz do instrumental, extrair a melodia, ler a letra e cortar em frases, estimar os efeitos da voz. Pode deixar esta aba aberta ou voltar depois; o resultado fica salvo.</p></div>`;
+  pollT = setTimeout(async () => { if(PID) { PR = await api('/projects/' + PID).catch(() => PR); PR.status === 'analyzing' ? ($('#pmsg').textContent = PR.progress.msg, $('#pbar').style.width = PR.progress.pct + '%', preparing.again()) : open(PID); } }, 1500);
+}
+preparing.again = () => { pollT = setTimeout(async () => { if(!PID) return; PR = await api('/projects/' + PID).catch(() => PR); if(PR.status === 'analyzing'){ const m = $('#pmsg'); if(m){ m.textContent = PR.progress.msg; $('#pbar').style.width = PR.progress.pct + '%'; } preparing.again(); } else open(PID); }, 1500); };
+
+$$('#steps button').forEach(b => b.onclick = () => show(b.dataset.tab));
+function show(t){
+  stopPlay(); tab = t; $$('#steps button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  api('/step', jbody('POST', {step: t})).catch(() => {});       // modelos só do passo aberto
+  ({analysis: viewAnalysis, record: viewRecord, mix: viewMix})[t]();
+}
+
+// ------------------------------------------------------------- 1 análise
+const FX = [['autotune', 'Autotune (afinação automática)', 0, 1, .05, v => Math.round(v * 100) + '%'], ['comp', 'Compressão (deixa o volume uniforme)', 0, 1, .05, v => Math.round(v * 100) + '%'],
+  ['air_db', 'Brilho', 0, 8, .5, v => '+' + v + ' dB'], ['reverb', 'Reverb (eco de sala)', 0, 1, .05, v => Math.round(v * 100) + '%'],
+  ['delay', 'Delay (repetição)', 0, 1, .05, v => Math.round(v * 100) + '%'], ['doubler', 'Dobra (voz mais larga)', 0, 1, .05, v => Math.round(v * 100) + '%'],
+  ['vocal_db', 'Volume da voz', -12, 12, .5, v => (v > 0 ? '+' : '') + v + ' dB'], ['inst_db', 'Volume do instrumental', -12, 6, .5, v => (v > 0 ? '+' : '') + v + ' dB']];
+function fxPanel(){
+  return `<div class="two">${[0, 4].map(o => `<div class="col">${FX.slice(o, o + 4).map(([k, l, a, b, st, f]) => `<label class="sl" for="fx_${k}">${l}<input type="range" id="fx_${k}" data-fx="${k}" min="${a}" max="${b}" step="${st}" value="${PR.fx[k]}"><span class="mono dim" id="fxv_${k}">${f(+PR.fx[k])}</span></label>`).join('')}</div>`).join('')}</div>
+  <div class="row"><label for="fx_mode" class="small">Autotune puxa para</label><select id="fx_mode" style="width:auto"><option value="melody">as notas que o cantor original fez (recomendado)</option><option value="scale">só o tom da música (mais livre)</option></select>
+  <button class="btn pri" id="fxapply" type="button">Aplicar em todas as frases</button><button class="btn" id="fxreset" type="button">Voltar ao que foi detectado</button><span class="dim small" id="fxmsg"></span></div>`;
+}
+function fxBind(){
+  $('#fx_mode').value = PR.fx.mode;
+  FX.forEach(([k, , , , , f]) => $('#fx_' + k).oninput = e => $('#fxv_' + k).textContent = f(+e.target.value));
+  const send = async body => { try{ PR = await api(`/projects/${PID}/fx`, jbody('PUT', body)); await waitReady($('#fxmsg')); show(tab); }catch(e){ toast(e.message); } };
+  $('#fxapply').onclick = () => { const body = {mode: $('#fx_mode').value}; FX.forEach(([k]) => body[k] = +$('#fx_' + k).value); send(body); };
+  $('#fxreset').onclick = () => send(PR.fx_default);
+}
+async function waitReady(el){
+  while(PR.status === 'reprocessing'){ if(el) el.textContent = PR.progress.msg; await new Promise(r => setTimeout(r, 700)); PR = await api('/projects/' + PID); }
+  await Promise.all(Object.keys(PR.takes).map(loadTake));
+}
+function viewAnalysis(){
+  main.innerHTML = `<div class="col" style="gap:14px"><div class="two">
+    <div class="card"><h3>O que encontrei</h3><table>
+      <tr><th>Tom</th><td>${esc(PR.key.name)}</td></tr><tr><th>Andamento</th><td class="mono">${PR.bpm} BPM</td></tr>
+      <tr><th>Idioma</th><td>${esc(PR.language)}</td></tr><tr><th>Frases</th><td>${PR.phrases.filter(p => p.text).length} com letra, ${PR.phrases.filter(p => !p.text).length} sem letra (ooh, ad-lib)</td></tr></table></div>
+    <div class="card"><h3>Efeitos estimados na voz original</h3><table>${PR.fx_summary.map(f => `<tr><th>${esc(f.fx)}</th><td>${esc(f.txt)}</td></tr>`).join('')}</table>
+      <p class="dim small">É uma estimativa medida no áudio, serve de ponto de partida. Ajuste de ouvido abaixo.</p></div></div>
+    <div class="card"><h3>Efeitos que vou aplicar na sua voz</h3>${fxPanel()}</div>
+    <div class="card"><h3>Frases</h3><p class="dim small">Cada frase termina onde a voz original para. Corrija a letra se o reconhecimento errou (a avaliação compara com este texto). Quando um vocal emenda no outro sem respiro, deixe como duas frases (use “dividir” se vierem juntas): você grava cada uma separada, com fôlego, e as pontas são sobrepostas no mix.</p>
+      <div class="col" style="gap:6px" id="pedit">${PR.phrases.map(p => `<div class="row" data-id="${p.id}"><span class="mono dim small" style="width:42px">${mmss(p.start)}</span>
+        <input type="text" id="tx_${p.id}" value="${esc(p.text)}" placeholder="(sem letra)" style="flex:1;min-width:180px">
+        <button class="btn sm" type="button" data-a="play">▶</button><button class="btn sm" type="button" data-a="split" title="Dividir em duas frases gravadas separadamente">dividir</button><button class="btn sm" type="button" data-a="merge" title="Juntar com a frase seguinte">juntar com a próxima</button><button class="btn sm" type="button" data-a="del">apagar</button></div>`).join('')}</div></div></div>`;
+  fxBind();
+  $$('#pedit .row').forEach(r => { const id = r.dataset.id, p = PR.phrases.find(x => x.id === id);
+    $('input', r).onchange = async e => { try{ Object.assign(p, await api(`/projects/${PID}/phrases/${id}`, jbody('PATCH', {text: e.target.value}))); }catch(er){ toast(er.message); } };
+    $('[data-a=play]', r).onclick = () => startPlay(p.start - .2, p.end + .3, {guide: 1});
+    $('[data-a=split]', r).onclick = () => { const ws = (p.words?.length ? p.words.map(w => w.w) : p.text.split(/\s+/).filter(Boolean)); if(ws.length < 2) return toast('Frase curta demais para dividir.');
+      let box = $('.splitbox', r); if(box){ r.removeChild(box); return; } box = document.createElement('div'); box.className = 'splitbox chips'; box.style.flexBasis = '100%';
+      box.innerHTML = '<span class="dim small">Clique na palavra onde começa o segundo vocal:</span>' + ws.map((w, i) => i ? `<button class="btn sm" type="button" data-w="${i}">${esc(w)}</button>` : `<span class="chip">${esc(w)}</span>`).join('');
+      r.appendChild(box); $$('[data-w]', box).forEach(b => b.onclick = async () => { try{ await api(`/projects/${PID}/phrases/${id}/split`, jbody('POST', {word: +b.dataset.w})); PR = await api('/projects/' + PID); viewAnalysis(); }catch(er){ toast(er.message); } }); };
+    $('[data-a=merge]', r).onclick = async () => { try{ await api(`/projects/${PID}/phrases/${id}/merge`, {method: 'POST'}); PR = await api('/projects/' + PID); viewAnalysis(); }catch(er){ toast(er.message); } };
+    $('[data-a=del]', r).onclick = async () => { await api(`/projects/${PID}/phrases/${id}`, {method: 'DELETE'}); PR = await api('/projects/' + PID); viewAnalysis(); };
+  });
+}
+
+// --------------------------------------------------------------- 2 gravar
+function fit(c){ const r = devicePixelRatio || 1, w = c.clientWidth, h = +c.getAttribute('height'); if(!w) return null; c.width = w * r; c.height = h * r; const g = c.getContext('2d'); g.scale(r, r); return [g, w, h]; }
+function drawTimeline(c, cursor){
+  const f = fit(c); if(!f) return; const [g, w, h] = f, pk = PR.peaks, D = PR.duration, mx = Math.max(...pk, .01);
+  g.fillStyle = css('--line'); for(let x = 0; x < w; x += 2){ const a = pk[Math.floor(x / w * pk.length)] / mx * h * .45; g.fillRect(x, h / 2 - a, 1.5, a * 2 + 1); }
+  PR.phrases.forEach(p => { const st = statusOf(p.id); g.globalAlpha = p.id === sel ? .8 : .38; g.fillStyle = css({ok: '--ok', warn: '--warn', redo: '--redo', todo: '--dim'}[st]);
+    const x = p.start / D * w, ww = Math.max(2, (p.end - p.start) / D * w); g.fillRect(x, 4, ww, h - 8);
+    if(p.id === sel){ g.globalAlpha = 1; g.strokeStyle = css('--accent'); g.lineWidth = 2; g.strokeRect(x, 4, ww, h - 8); } });
+  g.globalAlpha = 1; if(cursor != null){ g.fillStyle = css('--ink'); g.fillRect(cursor / D * w, 0, 2, h); }
+}
+function timelineClick(c, fn){ c.onclick = e => { const t = e.offsetX / c.clientWidth * PR.duration; fn(t, PR.phrases.find(p => t >= p.start - .1 && t <= p.end + .1)); }; }
+const wordsOf = p => {
+  if(p.words?.length) return p.words;
+  const ws = (p.text || '♪').split(/\s+/).filter(Boolean), tot = ws.reduce((a, w) => a + w.length + 1, 0); let t = p.start; const d = p.end - p.start;
+  return ws.map(w => { const s = t; t += d * (w.length + 1) / tot; return {w, s, e: t}; });     // sem tempo exato: distribui pela frase
+};
+function viewRecord(){
+  main.innerHTML = `<div class="rec-grid"><div class="plist" id="plist"></div><div class="col">
+    <canvas id="tl" height="64" aria-label="Linha do tempo"></canvas>
+    <div class="count" id="count"></div><div class="karaoke" id="kara"></div><div class="next" id="next"></div>
+    <canvas id="lane" height="120" aria-label="Notas da frase e o tom da sua voz"></canvas><div class="hint" id="hint"></div>
+    <div class="row"><button class="btn rec" id="rec" type="button">● Gravar esta frase</button>
+      <button class="btn" id="rehearse" type="button">▶ Ensaiar com o cantor</button><button class="btn" id="stop" type="button">■ Parar</button>
+      <label class="row small" for="guide">Voz original no fone <input id="guide" type="range" min="0" max="1" step=".05" value="${S.guide}" style="width:110px"></label>
+      <label class="row small" for="preroll">Contagem <select id="preroll" style="width:auto"><option value="2">2 s</option><option value="3">3 s</option><option value="5">5 s</option></select></label>
+      <span class="vu" title="Nível do microfone"><i id="vu"></i></span><span class="mono dim small" id="status">use fone de ouvido</span></div>
+    <div class="card" id="result"></div></div></div>`;
+  $('#preroll').value = S.preroll; $('#preroll').onchange = e => localStorage.preroll = S.preroll = +e.target.value;
+  $('#guide').oninput = e => localStorage.guide = S.guide = +e.target.value;
+  $('#rec').onclick = record; $('#stop').onclick = () => { stopPlay(); status('parado'); kara(null); };
+  $('#rehearse').onclick = async () => { const p = cur(); await openMic(); startPlay(Math.max(0, p.start - S.preroll), p.end + .5, {guide: 1, skip: p.id, onEnd: () => { status('pronto'); kara(null); }}); status('ensaio: cante junto, nada é gravado'); };
+  timelineClick($('#tl'), (t, p) => { if(p && !capturing){ sel = p.id; renderRecord(); } });
+  renderRecord();
+}
+const cur = () => PR.phrases.find(p => p.id === sel);
+const glued = p => { const i = PR.phrases.indexOf(p), a = PR.phrases[i - 1]; return !!a && p.start - a.end < 0.2; };
+const status = s => { const e = $('#status'); if(e) e.textContent = s; };
+function renderRecord(){
+  $('#plist').innerHTML = PR.phrases.map(p => `<button type="button" class="ph${p.id === sel ? ' sel' : ''}" data-id="${p.id}"><span class="t">${mmss(p.start)}</span><span>${esc(p.text || '♪ sem letra')}${glued(p) ? ' <span class="dim small">↩ emenda</span>' : ''}</span><span class="pill ${statusOf(p.id)}">${LBL[statusOf(p.id)]}</span></button>`).join('');
+  $$('#plist .ph').forEach(b => b.onclick = () => { if(capturing) return; stopPlay(); sel = b.dataset.id; renderRecord(); });
+  $('#plist .sel')?.scrollIntoView({block: 'nearest'});
+  drawTimeline($('#tl')); kara(null); drawLane(null); result();
+  const i = PR.phrases.indexOf(cur()), n = PR.phrases[i + 1]; $('#next').textContent = n ? 'depois: ' + (n.text || '♪') : '';
+}
+function kara(t){
+  const el = $('#kara'); if(!el) return; const p = cur(); if(!p) return;
+  el.innerHTML = wordsOf(p).map(w => { if(t == null || t < w.s) return `<span>${esc(w.w)}</span>`; if(t >= w.e) return `<span class="done">${esc(w.w)}</span>`;
+    return `<span class="now" style="--p:${Math.round((t - w.s) / (w.e - w.s) * 100)}%">${esc(w.w)}</span>`; }).join(' ');
+  const c = $('#count'); if(c) c.textContent = t != null && t < p.start ? 'entra em ' + Math.ceil(p.start - t) + '…' : '';
+}
+let trail = [];
+function drawLane(t, live){
+  const c = $('#lane'); if(!c) return; const f = fit(c); if(!f) return; const [g, w, h] = f, p = cur(); if(!p) return;
+  const t0 = p.start - .6, t1 = p.end + .4, X = x => (x - t0) / (t1 - t0) * w;
+  const ms = p.notes.map(n => n.midi), lo = (ms.length ? Math.min(...ms) : 60) - 3, hi = (ms.length ? Math.max(...ms) : 64) + 3, Y = m => h - (m - lo) / (hi - lo) * h;
+  g.fillStyle = css('--accent'); g.globalAlpha = .5; p.notes.forEach(n => g.fillRect(X(p.start + n.t), Y(n.midi) - 4, Math.max(2, n.d / (t1 - t0) * w), 8)); g.globalAlpha = 1;
+  let target = null; if(t != null){ const n = p.notes.find(n => t - p.start >= n.t - .05 && t - p.start <= n.t + n.d + .05); target = n?.midi ?? null;
+    g.fillStyle = css('--ink'); g.fillRect(X(t), 0, 2, h); }
+  let hint = '';
+  if(t != null && live != null){ const ref = target ?? (ms.length ? ms.reduce((a, b) => a + b) / ms.length : live); const m = live - 12 * Math.round((live - ref) / 12);
+    trail.push([t, m]); if(target != null){ const d = m - target; hint = Math.abs(d) <= .7 ? '✓ na nota' : d < 0 ? '↑ suba a voz (mais fina)' : '↓ desça a voz (mais grossa)'; } }
+  g.fillStyle = css('--ok'); trail.forEach(([tt, m]) => { g.beginPath(); g.arc(X(tt), Math.max(4, Math.min(h - 4, Y(m))), 2.5, 0, 7); g.fill(); });
+  const hh = $('#hint'); if(hh && t != null){ hh.textContent = hint; hh.style.color = css(hint[0] === '✓' ? '--ok' : '--warn'); }
+}
+function tick(){
+  if(!play) { const v = $('#vu'); if(v) v.style.width = '0'; return; }
+  const t = songTime();
+  if(tab === 'record'){ kara(t); const lp = micOn ? livePitch() : null; drawLane(t, lp); const v = $('#vu'); if(v && micOn){ const l = Math.min(1, (livePitch.rms || 0) * 5); v.style.width = l * 100 + '%'; v.style.background = css(l > .95 ? '--redo' : '--ok'); } drawTimeline($('#tl'), t); }
+  if(tab === 'mix'){ const c = $('#mixtl'); if(c) drawTimeline(c, t); const e = $('#mixtime'); if(e) e.textContent = mmss(Math.max(0, t)); }
+  requestAnimationFrame(tick);
+}
+async function record(){
+  const p = cur(); if(!p || capturing) return;
+  if(!await openMic()) return;
+  trail = []; chunks = []; $('#hint').textContent = '';
+  const t0 = Math.max(0, p.start - S.preroll), t1 = Math.min(PR.duration, p.end + .7);
+  capturing = true; status('● gravando');
+  startPlay(t0, t1, {guide: S.guide, skip: p.id, onEnd: async pl => {
+    const sr = ctx.sampleRate, f0 = Math.round((pl.T + pl.lat) * sr), n = Math.round((t1 - t0) * sr), out = new Float32Array(n);
+    for(const ch of chunks){ const off = ch.f - f0; for(let i = Math.max(0, -off); i < ch.d.length && off + i < n; i++) out[off + i] = ch.d[i]; }
+    kara(null); status('avaliando: letra, melodia e tempo…'); $('#rec').disabled = true;
+    try{
+      const r = await fetch(`/api/projects/${PID}/phrases/${p.id}/take?sr=${sr}&t0=${t0}`, {method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: out.buffer});
+      if(!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+      PR.takes[p.id] = await r.json(); await loadTake(p.id); status('pronto');
+    }catch(e){ toast('Erro ao avaliar: ' + e.message); status('erro'); }
+    $('#rec').disabled = false; if(tab === 'record') renderRecord();
+  }});
+  capturing = true;
+}
+function result(){
+  const el = $('#result'), p = cur(), t = p && takeOf(p.id); if(!el || !p) return;
+  if(!t){ el.innerHTML = `<h3>Ainda não gravada</h3><p class="dim">Coloque o fone e aperte o botão vermelho. A música toca ${S.preroll} segundos antes da frase; quando as palavras começarem a acender, cante junto. Para treinar antes sem gravar, use “Ensaiar com o cantor”.</p>${glued(p) ? '<p class="dim">Esta frase emenda na anterior sem respiro. Grave só ela, com calma: a anterior já gravada toca no fone e as duas são sobrepostas no mix.</p>' : ''}`; return; }
+  const ev = t.eval, st = statusOf(p.id), col = {ok: '--ok', warn: '--warn', redo: '--redo'}[st];
+  const head = st === 'redo' ? (ev.verdict === 'redo' ? 'Melhor gravar de novo.' : 'Você marcou para regravar.') : st === 'warn' ? 'Entrou no mix, com observações.' : 'Ficou boa. Já está no mix.';
+  const chip = w => { const cls = !w.sung ? 'redo' : !w.ok || (w.pitch != null && Math.abs(w.pitch) > 1.5) ? 'warn' : 'ok';
+    const note = !w.sung ? 'não ouvi' : !w.ok ? 'não entendi' : w.pitch != null && w.pitch < -1.5 ? 'grave ↑' : w.pitch != null && w.pitch > 1.5 ? 'agudo ↓' : ''; return `<span class="chip ${cls}">${esc(w.w)}${note ? `<small>${note}</small>` : ''}</span>`; };
+  const why = [...ev.reasons, ...ev.warnings], o = t.opts, at = o.autotune ?? PR.fx.autotune;
+  el.innerHTML = `<div class="row"><span class="score" style="color:var(${col})">${ev.score}</span><span class="pill ${st}">${LBL[st]}</span><h3>${head}</h3></div>
+    ${ev.words.length ? `<div class="chips">${ev.words.map(chip).join('')}</div>` : ''}
+    <canvas id="pc" height="100" aria-label="Sua voz comparada com a melodia"></canvas>
+    <p class="dim small">Barras lilás: as notas do cantor. Linha clara: sua voz (antes do autotune). Linha acima da barra = você cantou mais agudo; abaixo = mais grave.</p>
+    ${why.length ? `<ul class="why">${why.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    ${ev.tips?.length ? `<ul class="why dim">${ev.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    <div class="row"><button class="btn" id="r_hear" type="button">▶ Ouvir como ficou no mix</button><button class="btn" id="r_orig" type="button">▶ Ouvir o cantor nesta frase</button>
+      <button class="btn rec" id="r_rec" type="button">● Regravar</button>
+      ${t.accepted ? '<button class="btn pri" id="r_next" type="button">Manter e ir para a próxima</button>' : '<button class="btn" id="r_keep" type="button">Usar mesmo assim</button>'}</div>
+    <p><b>Quer mudar alguma coisa nesta frase?</b></p>
+    <div class="col" style="gap:8px;max-width:560px">
+      <label class="row" for="o_rescue"><input type="checkbox" id="o_rescue" ${o.rescue ? 'checked' : ''}> <b>Só mete autotune</b> <span class="dim small">gruda sua voz nas notas do cantor, mesmo que tenha saído longe</span></label>
+      <label class="sl" for="o_at">Força do autotune <input type="range" id="o_at" min="0" max="1" step=".05" value="${at}" ${o.rescue ? 'disabled' : ''}><span class="mono dim">${Math.round(at * 100)}%</span></label>
+      <label class="sl" for="o_gain">Volume desta frase <input type="range" id="o_gain" min="-12" max="12" step=".5" value="${o.gain_db}"><span class="mono dim">${o.gain_db} dB</span></label>
+      <label class="sl" for="o_nudge">Mais cedo / mais tarde <input type="range" id="o_nudge" min="-200" max="200" step="10" value="${o.nudge_ms}"><span class="mono dim">${o.nudge_ms} ms</span></label>
+    </div><span class="dim small" id="o_msg"></span>`;
+  drawPitch($('#pc'), ev.pitch, p);
+  const hear = () => startPlay(Math.max(0, p.start - 1.5), Math.min(PR.duration, p.end + 2), {force: p.id, onEnd: () => kara(null)});
+  $('#r_hear').onclick = hear; $('#r_rec').onclick = record;
+  $('#r_orig').onclick = () => startPlay(Math.max(0, p.start - .3), p.end + .4, {guide: 1, soloGuide: true, onEnd: () => kara(null)});
+  const patch = async body => { $('#o_msg').textContent = 'aplicando…'; try{ PR.takes[p.id] = await api(`/projects/${PID}/phrases/${p.id}/take`, jbody('PATCH', body)); await loadTake(p.id); }catch(e){ toast(e.message); } renderRecord(); };
+  if($('#r_keep')) $('#r_keep').onclick = () => patch({accepted: true});
+  if($('#r_next')) $('#r_next').onclick = () => { const i = PR.phrases.indexOf(p); const n = PR.phrases.slice(i + 1).find(x => statusOf(x.id) !== 'ok') || PR.phrases[i + 1]; if(n){ sel = n.id; renderRecord(); } else show('mix'); };
+  $('#o_rescue').onchange = e => patch({opts: {rescue: e.target.checked}}).then(hear);
+  $('#o_at').onchange = e => patch({opts: {autotune: +e.target.value}}).then(hear);
+  $('#o_gain').onchange = e => patch({opts: {gain_db: +e.target.value}}).then(hear);
+  $('#o_nudge').onchange = e => patch({opts: {nudge_ms: +e.target.value}}).then(hear);
+}
+function drawPitch(c, pt, p){
+  const f = fit(c); if(!f || !pt?.ref) return; const [g, w, h] = f, n = pt.ref.length;
+  const vals = [...pt.ref, ...pt.sung].filter(v => v != null); if(!vals.length) return;
+  const lo = Math.min(...vals) - 2, hi = Math.max(...vals) + 2, Y = m => h - (m - lo) / (hi - lo) * h, X = i => i / n * w;
+  g.fillStyle = css('--accent'); g.globalAlpha = .5; pt.ref.forEach((m, i) => { if(m != null) g.fillRect(X(i), Y(m) - 4, w / n + 1, 8); }); g.globalAlpha = 1;
+  g.strokeStyle = css('--ink'); g.lineWidth = 2; g.beginPath(); let pen = false;
+  pt.sung.forEach((m, i) => { if(m == null){ pen = false; return; } pen ? g.lineTo(X(i), Y(m)) : g.moveTo(X(i), Y(m)); pen = true; }); g.stroke();
+}
+
+// ------------------------------------------------------------------ 3 mix
+function viewMix(){
+  const done = PR.phrases.filter(p => takeOf(p.id)?.accepted).length, redo = PR.phrases.filter(p => statusOf(p.id) === 'redo').length;
+  main.innerHTML = `<div class="col" style="gap:14px"><div class="card"><h3>Mix do cover</h3>
+    <canvas id="mixtl" height="90" aria-label="Linha do tempo do mix"></canvas>
+    <div class="row"><button class="btn pri" id="mplay" type="button">▶ Tocar do começo</button><button class="btn" id="mstop" type="button">■ Parar</button><span class="mono" id="mixtime">0:00</span>
+      <span class="dim small">${done} de ${PR.phrases.length} frases no mix${redo ? ` · ${redo} para regravar` : ''}. Clique na linha do tempo para tocar a partir dali; clique numa frase colorida e depois em “Abrir no Gravar” para mexer só nela.</span>
+      <button class="btn sm hide" id="mgo" type="button">Abrir no Gravar</button></div></div>
+    <div class="card"><h3>Quer mudar alguma coisa no geral?</h3>${fxPanel()}</div>
+    <div class="card"><h3>Exportar</h3><div class="row"><a class="btn pri" href="/api/projects/${PID}/export?fmt=mp3">Baixar MP3</a><a class="btn" href="/api/projects/${PID}/export?fmt=wav">Baixar WAV</a><a class="btn" href="/api/projects/${PID}/export?fmt=vocals">Baixar só a sua voz</a></div>
+      <p class="dim small">As frases que faltam ficam em silêncio no arquivo. O cover é para uso pessoal: publicar uma música de outro artista exige licença.</p></div></div>`;
+  fxBind(); drawTimeline($('#mixtl'));
+  const from = t => startPlay(t, PR.duration, {onEnd: () => drawTimeline($('#mixtl'))});
+  $('#mplay').onclick = () => from(0); $('#mstop').onclick = () => stopPlay();
+  timelineClick($('#mixtl'), (t, p) => { if(p){ sel = p.id; $('#mgo').classList.remove('hide'); } from(Math.max(0, t - .5)); });
+  $('#mgo').onclick = () => show('record');
+}
+addEventListener('resize', () => { if(!PR || play) return; const a = $('#tl'), b = $('#mixtl'); if(a) drawTimeline(a); if(b) drawTimeline(b); if($('#lane')) drawLane(null); });
+addEventListener('keydown', e => { if(e.target.matches('input,select,textarea') || tab !== 'record' || !PR) return; if(e.key === 'r') record(); if(e.key === 'Escape') stopPlay(); });
+home();
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+[project]
+name = "pitch-please"
+version = "0.1.0"
+description = "Estudio caseiro para produzir covers de brincadeira: separa a voz, guia a gravacao frase a frase, avalia, afina e mixa."
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "python-multipart>=0.0.9",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "soundfile>=0.12",
+    "torch==2.5.1",
+    "torchaudio==2.5.1",
+    "demucs==4.0.1",
+    "faster-whisper>=1.0.3",
+    "praat-parselmouth>=0.4.4",
+    "pedalboard>=0.9.8",
+    "lameenc>=1.7",
+    "yt-dlp>=2026.12.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchaudio = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning"]
