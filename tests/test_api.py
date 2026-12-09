@@ -101,3 +101,17 @@ def test_bad_inputs(client):
     assert client.get(f"/api/projects/{PID}/audio/project.json").status_code == 404
     assert client.patch(f"/api/projects/{PID}/phrases/p002/take", json={"accepted": True}).status_code == 404
     assert client.post("/api/step", json={"step": "mix"}).json() == {"ok": True}
+
+
+def test_paste_lyrics_and_undo(client):
+    base = f"/api/projects/{PID}"
+    assert client.post(f"{base}/lyrics", json={"text": "nada a ver com a musica\noutra coisa"}).status_code == 400
+    st = client.post(f"{base}/lyrics", json={"text": "[Verso]\nHold me close\nNever go"}).json()
+    assert st["used"] == 2 and st["matched"] == 1.0
+    m = client.get(base).json()
+    assert [p["text"] for p in m["phrases"]] == ["Hold me close", "Never go", ""]      # mantem o trecho sem letra
+    assert [p["id"] for p in m["phrases"]] == ["p001", "p002", "p003"] and m["takes"] == {}
+    assert m["phrases"][0]["end"] <= m["phrases"][1]["start"] and len(m["phrases"][1]["notes"]) > 0
+    assert client.delete(f"{base}/lyrics").status_code == 200
+    m = client.get(base).json()
+    assert len(m["phrases"]) == 2 and "phrases_auto" not in m and "lyrics" not in m

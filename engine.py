@@ -427,8 +427,139 @@ def analyze_vocals(voc: np.ndarray, progress=lambda p, m: None) -> dict:
         p["notes"] = notes_from_track(nt, int(p["start"] / HOP), int(p["end"] / HOP))
 
     peaks = np.abs(vm[: len(vm) // 1500 * 1500].reshape(1500, -1)).max(1) if len(vm) >= 1500 else np.abs(vm)
-    return {"duration": round(dur, 3), "language": lang or "en", "key": key, "phrases": phrases,
+    asr = [{"w": w["w"], "s": round(w["s"], 3), "e": round(w["e"], 3)} for w in words]
+    return {"duration": round(dur, 3), "language": lang or "en", "key": key, "phrases": phrases, "asr_words": asr,
             "f0": f0, "peaks": [round(float(x), 3) for x in peaks]}
+
+
+def _similar(x: str, y: str) -> bool:
+    if x == y:
+        return True
+    if len(x) < 3 or len(y) < 3 or x[0] != y[0]:
+        return False
+    from difflib import SequenceMatcher
+    return SequenceMatcher(None, x, y).ratio() >= 0.72
+
+
+def _lcs_pairs(a: list[str], b: list[str]) -> list[tuple[int, int]]:
+    """Maior alinhamento em ordem entre duas listas de palavras (tolerante a erro)."""
+    n, m = len(a), len(b)
+    eq = [[_similar(x, y) for y in b] for x in a]
+    dp = np.zeros((n + 1, m + 1), np.int32)
+    for i in range(n - 1, -1, -1):
+        row, nxt, e = dp[i], dp[i + 1], eq[i]
+        for j in range(m - 1, -1, -1):
+            row[j] = nxt[j + 1] + 1 if e[j] else max(nxt[j], row[j + 1])
+    pairs, i, j = [], 0, 0
+    while i < n and j < m:
+        if eq[i][j]:
+            pairs.append((i, j))
+            i += 1
+            j += 1
+        elif dp[i + 1, j] >= dp[i, j + 1]:
+            i += 1
+        else:
+            j += 1
+    return pairs
+
+
+def phrases_from_lyrics(text: str, asr_words: list[dict], vm: np.ndarray, f0: np.ndarray) -> tuple[list[dict], dict]:
+    """Refaz as frases a partir da letra colada: uma frase por linha.
+
+    O tempo vem das palavras que o Whisper ouviu; as que ele errou ou pulou sao
+    encaixadas entre as vizinhas. Linhas que nao aparecem no audio sao ignoradas.
+    """
+    lines = []
+    for raw in text.splitlines():
+        line = re.sub(r"\[[^\]]*\]", " ", raw)                      # [Refrao], [Verse 1]
+        line = re.sub(r"\(?\b(?:x\s?\d+|\d+\s?x)\b\)?", " ", line, flags=re.I)   # (x2)
+        toks = split_text(line.replace("(", " ").replace(")", " "))
+        if toks:
+            lines.append(toks)
+    flat = [(li, t) for li, toks in enumerate(lines) for t in toks]
+    if not flat or not asr_words:
+        return [], {"lines": len(lines), "used": 0, "skipped": len(lines), "matched": 0.0}
+    pairs = _lcs_pairs([norm_word(t) for _, t in flat], [norm_word(w["w"]) for w in asr_words])
+    N = len(flat)
+    ts, te = [None] * N, [None] * N
+    for i, j in pairs:
+        ts[i], te[i] = asr_words[j]["s"], asr_words[j]["e"]
+    anchored = {flat[i][0] for i, _ in pairs}                           # linhas com pelo menos 1 palavra ouvida
+
+    # encaixa as palavras sem tempo entre as ancoras vizinhas
+    i = 0
+    while i < N:
+        if ts[i] is not None:
+            i += 1
+            continue
+        j = i
+        while j < N and ts[j] is None:
+            j += 1
+        left = te[i - 1] if i > 0 else None
+        right = ts[j] if j < N else None
+        cnt = j - i
+        if left is not None and right is not None and (right - left) / cnt <= 0.8:
+            step = max(right - left, 0.0) / cnt                         # cabe certinho no buraco
+            for k in range(cnt):
+                ts[i + k], te[i + k] = left + k * step, left + (k + 1) * step
+        else:
+            t, k = left, i                                              # gruda na ancora da mesma linha
+            while t is not None and k < j and flat[k][0] == flat[i - 1][0]:
+                ts[k], te[k] = t, t + 0.32
+                t += 0.32
+                k += 1
+            t, k = right, j - 1
+            while t is not None and k >= i and ts[k] is None and flat[k][0] == flat[j][0]:
+                ts[k], te[k] = t - 0.32, t
+                t -= 0.32
+                k -= 1
+        i = j
+
+    act = activity(vm)
+    n, dur = len(act), len(vm) / SR
+    out, idx = [], 0
+    for li, toks in enumerate(lines):
+        rng = range(idx, idx + len(toks))
+        idx += len(toks)
+        placed = [k for k in rng if ts[k] is not None]
+        if li not in anchored or not placed:
+            continue
+        s, e = ts[placed[0]], te[placed[-1]]
+        words = []
+        for k in rng:                                                   # pontas da linha sem tempo: encosta
+            if ts[k] is None:
+                ts[k], te[k] = (s, s) if k < placed[0] else (e, e)
+            words.append({"w": flat[k][1], "s": round(max(ts[k], 0), 3), "e": round(max(te[k], ts[k]), 3)})
+        out.append({"start": max(s, 0.0), "end": min(max(e, s + 0.2), dur), "text": " ".join(toks),
+                    "kind": "lyric", "words": words})
+    out.sort(key=lambda p: p["start"])
+    for a, b in zip(out, out[1:]):                                      # sem sobreposicao entre linhas
+        if a["end"] > b["start"]:
+            a["end"] = max(b["start"], a["start"] + 0.2)
+            b["start"] = max(b["start"], a["end"])
+    for k, p in enumerate(out):                                         # encosta as pontas onde a voz comeca/para
+        prev_end = out[k - 1]["end"] if k else 0.0
+        next_start = out[k + 1]["start"] if k + 1 < len(out) else dur
+        f = int(p["start"] / HOP)
+        while 0 < f < n and act[f - 1] and p["start"] > prev_end + 0.03 and p["words"][0]["s"] - p["start"] < 0.35:
+            f -= 1
+            p["start"] = f * HOP
+        while f < n - 1 and not act[f] and p["start"] < p["words"][0]["e"] - 0.05:
+            f += 1
+            p["start"] = f * HOP
+        last = p["end"]
+        f = int(p["end"] / HOP)
+        while f < n and act[f] and p["end"] < next_start - 0.06 and p["end"] - last < 3.0:
+            f += 1
+            p["end"] = f * HOP
+        p["start"], p["end"] = round(p["start"], 3), round(max(p["end"], p["start"] + 0.2), 3)
+        for w in p["words"]:
+            w["s"] = min(max(w["s"], p["start"]), p["end"])
+            w["e"] = min(max(w["e"], w["s"]), p["end"])
+    out = [p for p in out if np.mean(f0[int(p["start"] / HOP):int(p["end"] / HOP) + 1] > 0) >= 0.15]
+    stats = {"lines": len(lines), "used": len(out), "skipped": len(lines) - len(out),
+             "matched": round(len(pairs) / N, 2)}
+    return out, stats
 
 
 def detect_fx(voc: np.ndarray, f0: np.ndarray, bpm: float) -> dict:

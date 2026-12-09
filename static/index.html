@@ -34,6 +34,7 @@ main{padding:16px;max-width:1240px;margin:0 auto}
 canvas{display:block;width:100%;border-radius:8px;background:var(--bg)}
 label.sl{display:grid;grid-template-columns:1fr 150px 58px;gap:10px;align-items:center;font-size:14px}
 input[type=range]{accent-color:var(--accent);width:100%}
+textarea{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:8px;font:14px/1.45 var(--body);width:100%;min-height:150px;resize:vertical}
 input[type=text],select{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:6px 8px;font:14px var(--body);width:100%}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -251,11 +252,21 @@ function viewAnalysis(){
     <div class="card"><h3>Efeitos estimados na voz original</h3><table>${PR.fx_summary.map(f => `<tr><th>${esc(f.fx)}</th><td>${esc(f.txt)}</td></tr>`).join('')}</table>
       <p class="dim small">É uma estimativa medida no áudio, serve de ponto de partida. Ajuste de ouvido abaixo.</p></div></div>
     <div class="card"><h3>Efeitos que vou aplicar na sua voz</h3>${fxPanel()}</div>
+    <div class="card"><h3>Letra oficial (opcional, recomendado)</h3>
+      <p class="dim small">Cole a letra da música, um verso por linha. As frases passam a seguir as suas linhas e o texto fica certo, usando o tempo que detectei na voz. Marcações como [Refrão] são ignoradas.</p>
+      <textarea id="lyr" placeholder="Cole a letra aqui, um verso por linha">${esc(PR.lyrics || '')}</textarea>
+      <div class="row"><button class="btn pri" id="lyrgo" type="button">Refazer as frases pela letra</button>
+        ${PR.phrases_auto ? '<button class="btn" id="lyrundo" type="button">Voltar às frases automáticas</button>' : ''}
+        <span class="dim small" id="lyrmsg">${PR.lyrics_stats ? `${PR.lyrics_stats.used} de ${PR.lyrics_stats.lines} linhas encaixadas, ${Math.round(PR.lyrics_stats.matched * 100)}% das palavras reconhecidas no áudio${PR.lyrics_stats.skipped ? `; ${PR.lyrics_stats.skipped} linha(s) não encontrei na música` : ''}.` : ''}</span></div>
+      ${Object.keys(PR.takes).length ? '<p class="small" style="color:var(--warn)">Atenção: refazer as frases apaga as gravações já feitas nesta música.</p>' : ''}</div>
     <div class="card"><h3>Frases</h3><p class="dim small">Cada frase termina onde a voz original para. Corrija a letra se o reconhecimento errou (a avaliação compara com este texto). Quando um vocal emenda no outro sem respiro, deixe como duas frases (use “dividir” se vierem juntas): você grava cada uma separada, com fôlego, e as pontas são sobrepostas no mix.</p>
       <div class="col" style="gap:6px" id="pedit">${PR.phrases.map(p => `<div class="row" data-id="${p.id}"><span class="mono dim small" style="width:42px">${mmss(p.start)}</span>
         <input type="text" id="tx_${p.id}" value="${esc(p.text)}" placeholder="(sem letra)" style="flex:1;min-width:180px">
         <button class="btn sm" type="button" data-a="play">▶</button><button class="btn sm" type="button" data-a="split" title="Dividir em duas frases gravadas separadamente">dividir</button><button class="btn sm" type="button" data-a="merge" title="Juntar com a frase seguinte">juntar com a próxima</button><button class="btn sm" type="button" data-a="del">apagar</button></div>`).join('')}</div></div></div>`;
   fxBind();
+  const redo = async (fn) => { $('#lyrmsg').textContent = 'refazendo…'; try{ await fn(); PR = await api('/projects/' + PID); B.takes = {}; sel = PR.phrases[0]?.id; viewAnalysis(); }catch(e){ toast(e.message); $('#lyrmsg').textContent = ''; } };
+  $('#lyrgo').onclick = () => { const b = $('#lyrgo'); if(Object.keys(PR.takes).length && !b.dataset.sure){ b.dataset.sure = 1; b.textContent = 'Apagar as gravações e refazer?'; return; } redo(() => api(`/projects/${PID}/lyrics`, jbody('POST', {text: $('#lyr').value}))); };
+  if($('#lyrundo')) $('#lyrundo').onclick = () => redo(() => api(`/projects/${PID}/lyrics`, {method: 'DELETE'}));
   $$('#pedit .row').forEach(r => { const id = r.dataset.id, p = PR.phrases.find(x => x.id === id);
     $('input', r).onchange = async e => { try{ Object.assign(p, await api(`/projects/${PID}/phrases/${id}`, jbody('PATCH', {text: e.target.value}))); }catch(er){ toast(er.message); } };
     $('[data-a=play]', r).onclick = () => startPlay(p.start - .2, p.end + .3, {guide: 1});

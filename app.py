@@ -291,6 +291,49 @@ def merge_phrase(pid: str, phid: str):
     return a
 
 
+def _renumber(P: Proj, phrases: list[dict]):
+    phrases.sort(key=lambda p: p["start"])
+    nt = P.arr("notes")
+    for i, p in enumerate(phrases):
+        p["id"] = f"p{i + 1:03d}"
+        p["notes"] = E.notes_from_track(nt, int(p["start"] / E.HOP), int(p["end"] / E.HOP))
+    P.meta["phrases"] = phrases
+    P.meta["takes"] = {}
+    P._c.pop("takes", None)
+
+
+@app.post("/api/projects/{pid}/lyrics")
+def set_lyrics(pid: str, text: str = Body(..., embed=True)):
+    """Refaz as frases seguindo a letra colada (uma frase por linha). Apaga as gravacoes."""
+    P = Proj.get(pid)
+    if P.meta.get("status") != "ready":
+        raise HTTPException(409, "Ocupado.")
+    asr = P.meta.get("asr_words") or [w for p in P.meta.get("phrases_auto", P.meta["phrases"]) for w in p["words"]]
+    new, stats = E.phrases_from_lyrics(text[:20000], asr, P.arr("vm"), P.arr("f0"))
+    if stats["used"] < 2 or stats["matched"] < 0.25:
+        raise HTTPException(400, "Essa letra não bate com o que ouvi na música "
+                                 f"({int(stats['matched'] * 100)}% das palavras). Confira se é a letra certa.")
+    P.meta.setdefault("phrases_auto", P.meta["phrases"])
+    keep = [p for p in P.meta["phrases_auto"] if p["kind"] == "vocalize"
+            and not any(min(p["end"], q["end"]) - max(p["start"], q["start"]) > 0.2 for q in new)]
+    _renumber(P, new + [dict(p) for p in keep])
+    P.meta["lyrics"], P.meta["lyrics_stats"] = text[:20000], stats
+    P.save()
+    return stats
+
+
+@app.delete("/api/projects/{pid}/lyrics")
+def reset_lyrics(pid: str):
+    """Volta para as frases detectadas automaticamente."""
+    P = Proj.get(pid)
+    if "phrases_auto" in P.meta:
+        _renumber(P, [dict(p) for p in P.meta.pop("phrases_auto")])
+        P.meta.pop("lyrics", None)
+        P.meta.pop("lyrics_stats", None)
+        P.save()
+    return {"ok": True}
+
+
 @app.post("/api/projects/{pid}/phrases/{phid}/split")
 def split_phrase(pid: str, phid: str, word: int = Body(..., embed=True)):
     """Divide a frase antes da palavra `word` (para vocais emendados sem respiro)."""

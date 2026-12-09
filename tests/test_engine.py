@@ -136,3 +136,28 @@ def test_mixdown_and_mp3():
     assert mix.shape == inst.shape and np.abs(mix).max() <= 1.0
     assert np.abs(mix[: int(0.9 * E.SR)]).max() < 1e-3 and np.abs(mix[int(1.1 * E.SR):int(1.4 * E.SR)]).max() > 0.05
     assert len(E.encode_mp3(mix)) > 1000
+
+
+def test_phrases_from_pasted_lyrics():
+    # 3 "versos" cantados, com uma pausa instrumental antes do terceiro
+    vm = voice([(60, 0.4)] * 5, start=1.0, total=12.0) + voice([(62, 0.4)] * 5, start=3.0, total=12.0) \
+        + voice([(64, 0.4)] * 4, start=8.0, total=12.0)
+    f0 = E.pitch_track(vm)
+    heard = ["we", "wurk", "hard", "every", "day", "then", "we", "play", "all", "night", "keep", "it", "going", "on"]
+    starts = [1.0 + 0.4 * i for i in range(5)] + [3.0 + 0.4 * i for i in range(5)] + [8.0 + 0.4 * i for i in range(4)]
+    asr = [{"w": w, "s": s, "e": s + 0.38} for w, s in zip(heard, starts)]
+    text = "[Verso 1]\nWe work hard every day\nThen we play all night (x2)\nessa linha nao esta na musica\nKeep it going on"
+    out, st = E.phrases_from_lyrics(text, asr, vm, f0)
+    assert [p["text"] for p in out] == ["We work hard every day", "Then we play all night", "Keep it going on"]
+    assert st["used"] == 3 and st["skipped"] == 1 and st["matched"] > 0.6
+    assert [round(p["start"]) for p in out] == [1, 3, 8]
+    assert abs(out[0]["end"] - 3.0) < 0.15 and abs(out[1]["end"] - 5.0) < 0.3      # emenda / para onde a voz para
+    assert out[0]["words"][1]["w"] == "work" and abs(out[0]["words"][1]["s"] - 1.4) < 0.05   # texto certo, tempo ouvido
+    assert all(a["end"] <= b["start"] for a, b in zip(out, out[1:]))
+
+
+def test_lyrics_that_do_not_match_are_rejected():
+    vm = voice([(60, 0.4)] * 5, start=1.0, total=4.0)
+    asr = [{"w": w, "s": 1.0 + 0.4 * i, "e": 1.38 + 0.4 * i} for i, w in enumerate(["we", "work", "hard", "every", "day"])]
+    out, st = E.phrases_from_lyrics("outra musica completamente\ndiferente desta aqui", asr, vm, E.pitch_track(vm))
+    assert out == [] and st["matched"] == 0
