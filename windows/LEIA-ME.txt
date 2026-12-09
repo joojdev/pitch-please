@@ -11,4 +11,6 @@ Nao precisa instalar Python nem mais nada. Na primeira musica o programa
 baixa os modelos (cerca de 560 MB) para a pasta "modelos", entao precisa de
 internet nessa hora. Suas musicas e gravacoes ficam na pasta "projetos".
 
-Para desinstalar, apague a pasta.
+PARA APAGAR TUDO: feche a janela preta e apague esta pasta. O programa nao
+instala nada no Windows e nao guarda arquivos fora daqui (modelos, musicas e
+gravacoes ficam todos aqui dentro).
